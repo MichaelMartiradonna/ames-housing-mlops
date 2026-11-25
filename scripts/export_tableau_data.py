@@ -17,6 +17,32 @@ from src.interface import CATEGORY_LABELS
 from src.serving import load_serving_model
 
 
+# Figures from the saved evaluation report. The export refuses to run if the data or model drift from them.
+EXPECTED_ROWS = 2930
+EXPECTED_HOLDOUT_ROWS = 586
+EXPECTED_MODEL_MAE = 17765
+EXPECTED_BASELINE_MAE = 63823
+
+
+class ParityError(RuntimeError):
+    """The data or model no longer matches the saved evaluation report."""
+
+
+def check_parity(rows: int, holdout_rows: int, model_mae: float, baseline_mae: float) -> None:
+    """Raise ParityError listing every mismatch. Unlike assert, this still runs under python -O."""
+    problems = []
+    if rows != EXPECTED_ROWS:
+        problems.append(f"expected {EXPECTED_ROWS} rows, got {rows}")
+    if holdout_rows != EXPECTED_HOLDOUT_ROWS:
+        problems.append(f"expected {EXPECTED_HOLDOUT_ROWS} holdout rows, got {holdout_rows}")
+    if round(model_mae) != EXPECTED_MODEL_MAE:
+        problems.append(f"expected model MAE to round to {EXPECTED_MODEL_MAE}, got {model_mae:.2f}")
+    if round(baseline_mae) != EXPECTED_BASELINE_MAE:
+        problems.append(f"expected baseline MAE to round to {EXPECTED_BASELINE_MAE}, got {baseline_mae:.2f}")
+    if problems:
+        raise ParityError("Parity check failed; nothing was written: " + "; ".join(problems) + ".")
+
+
 def quality_tier(score: int) -> str:
     if score <= 4:
         return "1-4 Below Average"
@@ -42,10 +68,11 @@ def main() -> int:
     reduction_pct = (1.0 - model_metrics["mae"] / baseline_metrics["mae"]) * 100.0
 
     # Verify exact parity with the saved evaluation report before writing outputs.
-    assert len(frame) == 2930, f"Expected 2930 rows, got {len(frame)}"
-    assert len(splits.y_test) == 586, f"Expected 586 holdout rows, got {len(splits.y_test)}"
-    assert round(model_metrics["mae"]) == 17765, f"Unexpected MAE: {model_metrics['mae']}"
-    assert round(baseline_metrics["mae"]) == 63823, f"Unexpected baseline MAE: {baseline_metrics['mae']}"
+    try:
+        check_parity(len(frame), len(splits.y_test), model_metrics["mae"], baseline_metrics["mae"])
+    except ParityError as error:
+        print(error, file=sys.stderr)
+        return 1
 
     split_labels = pd.Series("Train", index=frame.index, dtype="object")
     split_labels.loc[splits.X_validation.index] = "Validation"
