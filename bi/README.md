@@ -35,4 +35,4 @@ From the repository root:
 .\.venv\Scripts\python.exe scripts\export_tableau_data.py
 ```
 
-The script verifies the source dataset MD5 hash, reproduces the exact train/validation/test split (`1,758 / 586 / 586`), asserts parity with the documented **\$17,765** model MAE and **\$63,823** baseline MAE, and writes both CSVs into `bi/`.
+The script verifies the source dataset MD5 hash, reproduces the exact train/validation/test split (`1,758 / 586 / 586`), checks parity with the documented **\$17,765** model MAE and **\$63,823** baseline MAE, and writes both CSVs into `bi/`. If any check differs, it lists every mismatch and exits 1 without writing anything.
